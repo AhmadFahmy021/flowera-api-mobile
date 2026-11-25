@@ -26,7 +26,7 @@ export class FaqStore {
   @Column({ name: 'DESCRIPTION', type: 'text' })
   description!: string;
 
-  @Column({ name: 'IS_SHOW', type: 'tinyint', default: 1 })
+  @Column({ name: 'IS_SHOW', type: 'boolean', default: true })
   isShow!: boolean;
 
   @CreateDateColumn({ name: 'CREATED_AT' })

@@ -46,13 +46,23 @@ export class ProductService {
                 }
             })            
 
-            if (!product) {
+            if (product.length === 0) {
                 throw new NotFoundException("Product is not found")
             }
 
+            const baseUrl = "http://192.168.14.4:9000/flowera";
+
+            const formattedProduct = product.map((item) => ({
+                ...item,
+                product_image: item.product_image.map((image) => ({
+                    ...image,
+                    image_url: `${baseUrl}/${image.image_url}`
+                }))
+            }));
+
             return {
                 status: "success",
-                data: product
+                data: formattedProduct
             }
             
         } catch (error) {
@@ -162,12 +172,15 @@ export class ProductService {
 
         const images: ProductImage[] = [];
 
+        console.log("upload "+files.length+" files");
         for (const [index, file] of files.entries()) {
             const uploaded =
                 await this.minioService.upload(
                     'products',
                     file,
                 );
+
+            
 
             const image =
                 await this.repositoryHelper.createAndSave(

@@ -26,7 +26,8 @@ async function bootstrap() {
     origin: [
       'http://localhost:3001',
       'http://localhost:8081',
-      'https://flowera.my.id'
+      'https://flowera.my.id',
+      'http://192.168.14.219:8081',
     ],
     credentials: true,
   });

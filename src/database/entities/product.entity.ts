@@ -20,6 +20,7 @@ import { OrderItem } from './order-item.entity';
 import { Discount } from './discount.entity';
 import { Review } from './review.entity';
 import { Store } from './store.entity';
+import { decimalNumberTransformer } from '../transformers/decimal-number.transformer';
 
 @Entity({ name: 'PRODUCT' })
 export class Product {
@@ -37,11 +38,12 @@ export class Product {
 
   @Column({
     name: 'RATING',
-    type: 'decimal',
-    precision: 1,
+    type: 'numeric',
+    precision: 2,
     scale: 1,
     nullable: true,
     default: 0.0,
+    transformer: decimalNumberTransformer,
   })
   rating?: number;
 
@@ -61,7 +63,7 @@ export class Product {
   })
   store!: Store;
 
-  @Column({ name: 'IS_LIFE_FLOWER', type: 'tinyint', default: 1 })
+  @Column({ name: 'IS_LIFE_FLOWER', type: 'boolean', default: true })
   isLifeFlower!: boolean;
 
   @Column({ name: 'PRICE', type: 'int' })

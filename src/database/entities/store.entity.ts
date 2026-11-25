@@ -14,6 +14,7 @@ import { FaqStore } from './faq-store.entity';
 import { OrderItem } from './order-item.entity';
 import { Discount } from './discount.entity';
 import { Product } from './product.entity';
+import { decimalNumberTransformer } from '../transformers/decimal-number.transformer';
 
 @Entity({ name: 'STORE' })
 export class Store {
@@ -44,11 +45,12 @@ export class Store {
 
   @Column({
     name: 'RATING',
-    type: 'decimal',
-    precision: 1,
+    type: 'numeric',
+    precision: 2,
     scale: 1,
     nullable: true,
     default: 0.0,
+    transformer: decimalNumberTransformer,
   })
   rating?: number;
 
@@ -74,7 +76,7 @@ export class Store {
   @Column({ name: 'SUBDISTRICT_ID', type: 'varchar', length: 20, nullable: true })
   subdistrict_id?: string;
 
-  @Column({ name: 'DATEONLINELAST', type: 'datetime', nullable: true })
+  @Column({ name: 'DATEONLINELAST', type: 'timestamp', nullable: true })
   dateOnlineLast!: Date;
   
   @Column({ name: 'PHONE_NUMBER', type: 'varchar', length: 20, nullable: true })

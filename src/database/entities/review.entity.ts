@@ -45,7 +45,7 @@ export class Review {
   @Column({ name: 'COMMENT', type: 'text' })
   comment!: number;
 
-  @Column({ name: 'IS_ANONYMOUS', type: 'tinyint', default: 0 })
+  @Column({ name: 'IS_ANONYMOUS', type: 'boolean', default: false })
   isAnonymous!: boolean;
 
   // @Column({ name: 'nameTable' })

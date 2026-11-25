@@ -41,7 +41,7 @@ export class ProductImage {
   @Column({ name: 'IMAGE_URL', type: 'varchar', length: 255 })
   image_url!: string;
 
-  @Column({ name: 'IS_DEFAULT', type: 'tinyint', default: 0 })
+  @Column({ name: 'IS_DEFAULT', type: 'boolean', default: false })
   isDefault!: boolean;
 
   @CreateDateColumn({ name: 'CREATED_AT' })

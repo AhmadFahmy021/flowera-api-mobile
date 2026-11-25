@@ -24,7 +24,7 @@ export class Profile {
   @Column({ name: 'BIRTH_PLACE', type: 'varchar', length: 255 })
   birth_place!: string;
 
-  @Column({ name: 'BIRTH_DATE', type: 'datetime' })
+  @Column({ name: 'BIRTH_DATE', type: 'timestamp' })
   birth_date!: Date;
 
   @Column({ name: 'GENDER', type: 'varchar', length: 50 })

@@ -181,7 +181,7 @@ export class PaymentOrder {
   // Waktu kadaluarsa pembayaran
   @Column({
     name: 'EXPIRED_PAYMENT_TIME',
-    type: 'datetime',
+    type: 'timestamp',
     nullable: true,
   })
   expired_payment_time?: Date;
@@ -189,7 +189,7 @@ export class PaymentOrder {
   // Waktu pembayaran berhasil
   @Column({
     name: 'PAYMENT_TIME',
-    type: 'datetime',
+    type: 'timestamp',
     nullable: true,
   })
   payment_time?: Date;

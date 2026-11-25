@@ -42,10 +42,10 @@ export class Discount {
   @Column({ name: 'DESCRIPTION', type: 'text' })
   description!: number;
 
-  @Column({ name: 'EXPIRED', type: 'datetime' })
+  @Column({ name: 'EXPIRED', type: 'timestamp' })
   expired!: Date;
 
-  @Column({ name: 'IS_FOR_SUBSCRIPTION', type: 'tinyint', default: 0 })
+  @Column({ name: 'IS_FOR_SUBSCRIPTION', type: 'boolean', default: false })
   isForSubscription!: boolean;
 
   // @Column({ name: 'nameTable' })

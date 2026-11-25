@@ -27,12 +27,16 @@ export class HomeService {
                 },
             });
 
-            const result = products.map((product) => {
-                const image =
-                    product.product_image.find(
-                        (img) => img.isDefault,
-                    )?.image_url ?? null;
+            const baseUrl = "http://192.168.14.4:9000/flowera/";
 
+            const result = products.map((product) => {
+                const defaultImage = product.product_image.find(
+                    (img) => img.isDefault,
+                );
+
+                const image = defaultImage?.image_url
+                    ? `${baseUrl}${defaultImage.image_url}`
+                    : null;
                 return {
                     ...product,
                     image,

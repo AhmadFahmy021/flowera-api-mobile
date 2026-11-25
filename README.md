@@ -25,7 +25,7 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
-This project — **Flowera API** — is built on top of the NestJS framework, using **TypeORM** as the ORM layer and **MySQL 8** as the database engine.
+This project — **Flowera API** — is built on top of the NestJS framework, using **TypeORM** as the ORM layer and **Supabase (PostgreSQL)** as the database engine.
 
 ## Project setup
 
@@ -35,17 +35,49 @@ $ pnpm install
 
 ## Environment Variables
 
-Create a `.env` file in the project root:
+Create a `.env` file in the project root.
+
+Recommended (Supabase): copy the connection string from the dashboard — **Project Settings → Database → Connection string → URI** — and paste it into `DATABASE_URL`:
+
+```env
+DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+DB_SCHEMA=public
+DB_POOL_MAX=10
+DB_CONNECT_TIMEOUT=10000
+```
+
+`DATABASE_URL` takes precedence; TLS is enabled automatically when it is set. Set `DB_SSL=false` explicitly to turn it off (e.g. a `DATABASE_URL` pointing at a local server without TLS), or `DB_SSL=true` to force it on. The individual `DB_*` variables are the fallback (local PostgreSQL or any non-pooled Postgres):
 
 ```env
 DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_USERNAME=root
+DB_PORT=5432
+DB_USERNAME=postgres
 DB_PASSWORD="your_password"
 DB_DATABASE=flowera
+DB_SSL=false
 ```
 
 > Wrap the password in quotes if it contains special characters (e.g. `#`).
+> Supabase distinguishes two poolers: **session pooler / direct (port 5432)** — required for `migration:run`, because a migration needs one continuous session — and **transaction pooler (port 6543)** — suitable for the API runtime. Using 6543 for migrations fails on prepared statements.
+
+### Supabase Cloud (hosted project)
+
+This API talks to Postgres directly (`pg` + TypeORM), so it only needs the **database connection string** — not the API keys from the dashboard's "Connect" panel.
+
+1. Dashboard → **Project Settings → Database → Connection string → URI**.
+2. Choose the host for the job:
+
+| Purpose | Host | Port | Username |
+| --- | --- | --- | --- |
+| `pnpm typeorm migration:run` | `aws-0-<region>.pooler.supabase.com` (session pooler) | `5432` | `postgres.<project-ref>` |
+| API runtime | `aws-0-<region>.pooler.supabase.com` (transaction pooler) | `6543` | `postgres.<project-ref>` |
+| Direct (IPv6 only) | `db.<project-ref>.supabase.co` | `5432` | `postgres` |
+
+3. The password is the project's **Database password** (Project Settings → Database; reset it there if lost). Percent-encode characters that are illegal in a URL (`@` → `%40`, `#` → `%23`), or use the `DB_PASSWORD` fallback which takes the raw value.
+4. Paste the URI into `DATABASE_URL`, run the migration against port `5432`, then start the API (`6543` is fine at runtime).
+5. Recent projects are IPv6-only on the direct host. If your network has no IPv6 route, use the session pooler (IPv4).
+
+> `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWKS_URL` from the dashboard's Connect panel set up the Supabase JS/Edge SDK (REST + RLS). They play no part in TypeORM connections and are ignored by this API.
 
 ## Compile and run the project
 
@@ -60,9 +92,9 @@ $ pnpm run start:dev
 $ pnpm run start:prod
 ```
 
-## Database Migrations (TypeORM + MySQL)
+## Database Migrations (TypeORM + PostgreSQL)
 
-This project uses TypeORM migrations to manage the MySQL database schema. Entities are centralized under `src/database/entities/`.
+This project uses TypeORM migrations as the schema source of truth (`synchronize: false`). Entities are centralized under `src/database/entities/`; migrations live in `src/database/migrations/`.
 
 Generate a new migration based on entity changes:
 
@@ -70,7 +102,7 @@ Generate a new migration based on entity changes:
 $ pnpm migration:generate --name=NamaMigration
 ```
 
-Run all pending migrations:
+Run all pending migrations (use the **session pooler / direct** connection, port 5432):
 
 ```bash
 $ pnpm typeorm migration:run
@@ -82,15 +114,16 @@ Revert the last executed migration:
 $ pnpm typeorm migration:revert
 ```
 
-### MySQL-specific notes
+### PostgreSQL / Supabase notes
 
-- There is no native `boolean` on MySQL — use `@Column({ type: 'tinyint', default: 1 })` (TypeORM maps a `boolean` property to `tinyint(1)`).
-- For long text use `text` (64 KB) or `longtext`; the old Oracle `clob` columns are now `text`.
-- Money/quantity columns use `int` so mysql2 returns a `number` (like Oracle `NUMBER` did). `decimal` columns (`PRODUCT.RATING`, `STORE.RATING`) also stay `number` because `data-source.ts` sets `extra: { decimalNumbers: true }`; without that option mysql2 returns them as `string`.
-- `varchar` always needs a length, so migrated `varchar2` columns use the original length or 255 by default.
-- Soft deletes are implemented via `@DeleteDateColumn({ name: 'DELETED_AT' })`.
-- `migration:generate` diffs tables case-sensitively. On MySQL with `lower_case_table_names=1` (Windows/macOS) the tables are stored lowercase while the entities declare uppercase names (`ADMIN`, `USERS`, ...), so the diff reports the whole schema as missing and generates a full recreate. Generate migrations on Linux/CI (`lower_case_table_names=0`) or ignore the output; `migration:run` is unaffected because applied migrations are tracked in the `migrations` table.
-- `PRODUCT.RATING` and `STORE.RATING` are `decimal(1,1)`, i.e. only `0.0`–`0.9` (unchanged from the old Oracle `NUMBER(1,1)` DDL). Storing a real rating such as `5.0` fails with `Out of range value for column 'RATING'` — widen to `precision: 2, scale: 1` if ratings above `0.9` are needed.
+- Booleans are native: `@Column({ type: 'boolean', default: true })`. The API serializes them as JSON `true`/`false` (the old MySQL `tinyint` returned `1`/`0`).
+- `pg` returns `numeric` as a **string**. Rating columns (`PRODUCT.RATING`, `STORE.RATING`) are `numeric(2,1)` with `decimalNumberTransformer` so the JSON contract stays a `number`.
+- `text` has no length limit in Postgres; `varchar` lengths are kept only where the DTO/entity validates them.
+- Soft deletes use `@DeleteDateColumn({ name: 'DELETED_AT' })`.
+- Table and column identifiers are UPPERCASE (`"USERS"`, `"ID"`, ...). TypeORM quotes them automatically, but any manual SQL — psql, Supabase SQL editor, pgAdmin — must quote them too: `SELECT * FROM "USERS";` without quotes Postgres folds to lowercase and reports *relation does not exist*.
+- `@UpdateDateColumn` is maintained by TypeORM on save. Postgres has no `ON UPDATE CURRENT_TIMESTAMP`, so raw SQL `UPDATE` statements will not bump `UPDATED_AT` — set it explicitly (`SET "UPDATED_AT" = now()`).
+- Timestamps are `timestamp without time zone` (the closest match to MySQL `datetime`); `now()` defaults come from Postgres' session time zone.
+- Connection pooling is intentionally small (`DB_POOL_MAX`, default 10) because Supabase plans cap concurrent connections.
 
 ## Project Structure
 
@@ -98,8 +131,9 @@ $ pnpm typeorm migration:revert
 src/
 ├── database/
 │   ├── entities/        # All TypeORM entities (centralized)
-│   ├── migrations/       # Generated migration files
-│   └── data-source.ts    # TypeORM DataSource configuration
+│   ├── migrations/      # Generated migration files
+│   ├── transformers/    # Column value transformers (numeric -> number)
+│   └── data-source.ts   # TypeORM DataSource configuration
 ├── user/
 │   ├── dto/
 │   ├── user.controller.ts
