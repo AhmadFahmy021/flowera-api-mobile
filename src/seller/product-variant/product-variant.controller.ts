@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Req, UploadedFile, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, Post, Put, Query, Req, UploadedFile, UseGuards } from '@nestjs/common';
 import { ProductVariantService } from './product-variant.service';
 import { ProductVariantCreateDto, ProductVariantUpdateDto } from './product-variant.dto';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
@@ -13,9 +13,15 @@ export class ProductVariantController {
   constructor(private readonly productVariantService: ProductVariantService) {}
 
   @Get("")
-  getDataByProduct(@Req() req, @Body("product") product_id: number){
+  getDataByProduct(@Req() req, @Body("product") product_id?: number, @Query("product") product_query?: string){
     const seller_id = req.user.sid;
-    return this.productVariantService.getAllDataProductVariantByProductId(seller_id, product_id)
+    const productId = product_query !== undefined ? Number(product_query) : product_id;
+
+    if (productId === undefined || Number.isNaN(productId)) {
+      throw new BadRequestException('product is required');
+    }
+
+    return this.productVariantService.getAllDataProductVariantByProductId(seller_id, productId)
   }
   @Post("create")
   @UploadFile("variants")

@@ -39,16 +39,13 @@ export class AddressService {
             where: { user_id: { id: userId } },
         });
 
-        // Auto-create profile if not exists
+        // Profil bisa kosong: field data diri (tempat/tanggal lahir, gender, no HP)
+        // opsional dan diisi belakangan lewat /user/profile/update.
         if (!profile) {
             profile = await this.repositoryHelper.createAndSave(
                 this.profileRepository,
                 {
                     user_id: { id: userId },
-                    birth_place: '-',
-                    birth_date: new Date(),
-                    gender: '-',
-                    no_hp: '-',
                 },
             );
         }

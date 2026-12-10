@@ -90,11 +90,12 @@ export class AuthController {
     @Res({ passthrough: true }) res: express.Response,
   ) {
     const refreshToken =
-      req.cookies.refreshToken;
+      req.cookies?.refreshToken ??
+      req.user.refreshToken;
 
     const tokens =
       await this.authService.refreshToken(
-        req.user.uid,
+        req.user.id,
         refreshToken,
       );
     res.cookie('accessToken', tokens.accessToken, this.getCookieOptions(15 * 60 * 1000));

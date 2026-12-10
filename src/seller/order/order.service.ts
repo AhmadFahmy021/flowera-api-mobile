@@ -4,6 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { ConfigService } from '@nestjs/config';
+
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
@@ -45,6 +47,8 @@ export class OrderService {
   constructor(
     private readonly minioService: MinioService,
     private readonly notificationService: NotificationService,
+    private readonly config: ConfigService,
+
 
     @InjectRepository(Order)
     private readonly orderRepository: Repository<Order>,
@@ -59,6 +63,15 @@ export class OrderService {
     private readonly storeRepository: Repository<Store>,
   ) {}
 
+
+  /** Basis URL publik file storage untuk notifikasi ke pengguna. */
+  private get publicFileBaseUrl(): string {
+    return (
+      this.config.get<string>('MINIO_PUBLIC_URL') ??
+      this.config.get<string>('FILE_ACCESS_URL') ??
+      ''
+    ).replace(/\/+$/, '');
+  }
   // ─────────────────────────────────────
   // Get Orders by Store
   // ─────────────────────────────────────
@@ -239,7 +252,7 @@ export class OrderService {
               order_number: order.orderNumber,
               product_name: order.order_item[0].product_id.name,
               store_name: order.order_item[0].store_id.name,
-              image_url: "https://storage.ahmadfahmyga.my.id/flowera"+latestImage.image_url,
+              image_url: `${this.publicFileBaseUrl}${latestImage.image_url}`,
               order_url: `https://flowera.my.id /profile/orders/${order.orderNumber}`,
           });
 

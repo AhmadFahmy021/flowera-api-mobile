@@ -17,6 +17,7 @@ import { ScheduleModule } from "@nestjs/schedule";
 
 import { GuardsModule } from './guards/guards.module';
 import { PaymentModule } from './payment/payment.module';
+import { FilesModule } from './files/files.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { PaymentModule } from './payment/payment.module';
     AdminOrderModule,
     GuardsModule,
     PaymentModule,
+    FilesModule,
     ScheduleModule.forRoot()
   ],
   controllers: [AppController],

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, UploadedFile, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, Post, Put, Query, UploadedFile, UseGuards } from '@nestjs/common';
 import { AddonProductService } from './addon-product.service';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
@@ -13,8 +13,14 @@ export class AddonProductController {
   constructor(private readonly addonProductService: AddonProductService) {}
 
   @Get("")
-  getData(@Body("product") product_id: number){
-    return this.addonProductService.getDataByProduct(product_id)
+  getData(@Body("product") product_id?: number, @Query("product") product_query?: string){
+    const productId = product_query !== undefined ? Number(product_query) : product_id;
+
+    if (productId === undefined || Number.isNaN(productId)) {
+      throw new BadRequestException('product is required');
+    }
+
+    return this.addonProductService.getDataByProduct(productId)
   }
 
   @Post("create")

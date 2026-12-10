@@ -2,8 +2,10 @@ import {
   Body,
   Controller,
   Get,
+  Post,
   Put,
   Req,
+  UploadedFile,
   UseGuards,
 } from '@nestjs/common';
 
@@ -13,6 +15,7 @@ import { RolesGuard } from 'src/guards/roles.guard';
 import { Roles } from 'src/guards/roles.decorator';
 
 import { ProfileUpdateDto } from './profile.dto';
+import { UploadFile } from 'src/common/decorators/upload-file.decorator';
 
 @Controller('user/profile')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -38,5 +41,15 @@ export class ProfileController {
     const userId = req.user.uid;
 
     return this.profileService.update(userId, dto);
+  }
+
+  @Post('avatar')
+  @Roles('user')
+  @UploadFile('avatars')
+  uploadAvatar(
+    @Req() req,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.profileService.uploadAvatar(req.user.uid, file);
   }
 }

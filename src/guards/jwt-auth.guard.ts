@@ -35,15 +35,15 @@ export class JwtAuthGuard implements CanActivate {
   ): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
 
+    const bearer = request.headers?.authorization
+      ?.replace(/^Bearer\s+/i, '')
+      .trim();
+
     const accessToken =
-      request.cookies?.accessToken;
-      console.log(accessToken);
-      
-      
+      request.cookies?.accessToken || bearer;
+
     const refreshToken =
       request.cookies?.refreshToken;
-      console.log(refreshToken);
-
     const publicKey = this.getPublicKey();
 
     // ==========================

@@ -27,16 +27,14 @@ export class HomeService {
                 },
             });
 
-            const baseUrl = "http://192.168.14.4:9000/flowera/";
+            // Simpan object name apa adanya; klien meresolve lewat /api/files.
 
             const result = products.map((product) => {
                 const defaultImage = product.product_image.find(
                     (img) => img.isDefault,
                 );
 
-                const image = defaultImage?.image_url
-                    ? `${baseUrl}${defaultImage.image_url}`
-                    : null;
+                const image = defaultImage?.image_url ?? null;
                 return {
                     ...product,
                     image,

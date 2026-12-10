@@ -105,7 +105,9 @@ export class ProductService {
                     }
                 },
                 relations: {
-                    sub_product_categories: true
+                    sub_product_categories: true,
+                    product_image: true,
+                    store: true,
                 }
             })
 

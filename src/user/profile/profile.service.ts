@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -10,6 +11,7 @@ import { User } from 'src/database/entities/user.entity';
 import { Profile } from 'src/database/entities/profile.entity';
 
 import { RepositoryHelper } from 'src/common/helpers/repository.helper';
+import { MinioService } from 'src/common/services/minio.service';
 
 import { ProfileUpdateDto } from './profile.dto';
 
@@ -18,7 +20,7 @@ export class ProfileService {
 
   constructor(
     private readonly repositoryHelper: RepositoryHelper,
-
+    private readonly minioService: MinioService,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
 
@@ -128,8 +130,35 @@ export class ProfileService {
     status: 'success',
     message: 'Profile successfully updated',
   };
-}
+  }
 
-  
+  async uploadAvatar(userId: number, file?: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('File upload is required');
+    }
 
+    const user = await this.userRepository.findOne({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User is not found');
+    }
+
+    if (user.avatar) {
+      await this.minioService
+        .delete(user.avatar.replace(/^\//, ''))
+        .catch(() => undefined);
+    }
+
+    const uploaded = await this.minioService.upload('avatars', file);
+
+    await this.userRepository.update(userId, { avatar: uploaded.objectName });
+
+    return {
+      status: 'success',
+      message: 'Avatar successfully uploaded',
+      avatar: uploaded.objectName,
+    };
+  }
 }

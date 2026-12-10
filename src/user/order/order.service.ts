@@ -737,7 +737,7 @@ export class OrderService {
 
     const order = await this.orderRepository.findOne({
       where: { id, user_id: { id: userId } },
-      relations: ['order_item', 'order_item.product_id', 'order_item.product_id.product_image', 'order_item.product_variant_id', 'order_item.store_id', 'order_image_confirmed'],
+      relations: ['order_item', 'order_item.product_id', 'order_item.product_id.product_image', 'order_item.product_variant_id', 'order_item.store_id', 'order_image_confirmed', 'payment_order'],
     });
     if (!order) throw new NotFoundException('Order not found');
     return { status: 'success', data: order };

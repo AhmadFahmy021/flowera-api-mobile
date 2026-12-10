@@ -21,17 +21,17 @@ export class Profile {
   @JoinColumn({ name: 'USER_ID' })
   user_id!: User;
 
-  @Column({ name: 'BIRTH_PLACE', type: 'varchar', length: 255 })
-  birth_place!: string;
+  @Column({ name: 'BIRTH_PLACE', type: 'varchar', length: 255, nullable: true })
+  birth_place!: string | null;
 
-  @Column({ name: 'BIRTH_DATE', type: 'timestamp' })
-  birth_date!: Date;
+  @Column({ name: 'BIRTH_DATE', type: 'timestamp', nullable: true })
+  birth_date!: Date | null;
 
-  @Column({ name: 'GENDER', type: 'varchar', length: 50 })
-  gender!: string;
+  @Column({ name: 'GENDER', type: 'varchar', length: 50, nullable: true })
+  gender!: string | null;
 
-  @Column({ name: 'NO_HP', type: 'varchar', length: 50 })
-  no_hp!: string;
+  @Column({ name: 'NO_HP', type: 'varchar', length: 50, nullable: true })
+  no_hp!: string | null;
 
   @CreateDateColumn({ name: 'CREATED_AT' })
   createdAt!: Date;

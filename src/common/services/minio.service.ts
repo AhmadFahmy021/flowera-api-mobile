@@ -308,6 +308,55 @@ export class MinioService {
   }
 
   /**
+   * Stream an object so the API can serve stored files itself.
+   */
+  async getObject(objectName: string) {
+    const key = objectName
+      .replace(/^\/+/, '')
+      .replace(/\.\./g, '');
+
+    if (!key) {
+      throw new InternalServerErrorException(
+        'Invalid storage object',
+      );
+    }
+
+    try {
+      const object = await this.client.send(
+        new GetObjectCommand({
+          Bucket: this.bucket,
+          Key: key,
+        }),
+      );
+
+      if (!object.Body) {
+        throw new InternalServerErrorException(
+          'Stored file is empty',
+        );
+      }
+
+      return {
+        body: object.Body as NodeJS.ReadableStream,
+        contentType: object.ContentType,
+        contentLength: object.ContentLength,
+      };
+    } catch (error) {
+      if (error instanceof InternalServerErrorException) {
+        throw error;
+      }
+
+      this.logger.error(
+        `RustFS read failed: ${key}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+
+      throw new InternalServerErrorException(
+        'Failed to read file from storage',
+      );
+    }
+  }
+
+  /**
    * Delete file from RustFS / S3 Bucket
    */
   async delete(objectName: string) {

@@ -50,15 +50,8 @@ export class ProductService {
                 throw new NotFoundException("Product is not found")
             }
 
-            const baseUrl = "http://192.168.14.4:9000/flowera";
-
-            const formattedProduct = product.map((item) => ({
-                ...item,
-                product_image: item.product_image.map((image) => ({
-                    ...image,
-                    image_url: `${baseUrl}/${image.image_url}`
-                }))
-            }));
+            // Object name relatif; klien meresolve lewat /api/files.
+            const formattedProduct = product;
 
             return {
                 status: "success",
