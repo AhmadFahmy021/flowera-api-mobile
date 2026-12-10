@@ -76,28 +76,26 @@ export class ProfileService {
   }
 
   async update(userId: number, dto: ProfileUpdateDto) {
-  const user = await this.userRepository.findOne({
-    where: {
-      id: userId,
-    },
-  });
-
-  if (!user) {
-    throw new NotFoundException('User is not found');
-  }
-
-  const profile = await this.profileRepository.findOne({
-    where: {
-      user_id: {
+    const user = await this.userRepository.findOne({
+      where: {
         id: userId,
       },
-    },
-  });
+    });
 
-  if (!profile) {
-    await this.repositoryHelper.createAndSave(
-      this.profileRepository,
-      {
+    if (!user) {
+      throw new NotFoundException('User is not found');
+    }
+
+    const profile = await this.profileRepository.findOne({
+      where: {
+        user_id: {
+          id: userId,
+        },
+      },
+    });
+
+    if (!profile) {
+      await this.repositoryHelper.createAndSave(this.profileRepository, {
         user_id: {
           id: userId,
         },
@@ -105,31 +103,34 @@ export class ProfileService {
         birth_date: dto.birth_date,
         gender: dto.gender,
         no_hp: dto.no_hp,
-      },
-    );
+      });
+    } else {
+      await this.profileRepository.update(
+        {
+          id: profile.id,
+        },
+        {
+          birth_place: dto.birth_place,
+          birth_date: dto.birth_date,
+          gender: dto.gender,
+          no_hp: dto.no_hp,
+        },
+      );
+    }
+
+    // Nomor HP dipakai `/auth/me`, daftar pengguna admin, dan fallback alamat,
+    // jadi PROFILE dan USERS harus sama. Nomor di USERS hanya diubah kalau
+    // pengguna benar-benar mengirim nomor HP.
+    if (dto.no_hp) {
+      await this.userRepository.update(userId, { phone_number: dto.no_hp });
+    }
 
     return {
       status: 'success',
-      message: 'Profile successfully created',
+      message: profile
+        ? 'Profile successfully updated'
+        : 'Profile successfully created',
     };
-  }
-
-  await this.profileRepository.update(
-    {
-      id: profile.id,
-    },
-    {
-      birth_place: dto.birth_place,
-      birth_date: dto.birth_date,
-      gender: dto.gender,
-      no_hp: dto.no_hp,
-    },
-  );
-
-  return {
-    status: 'success',
-    message: 'Profile successfully updated',
-  };
   }
 
   async uploadAvatar(userId: number, file?: Express.Multer.File) {
