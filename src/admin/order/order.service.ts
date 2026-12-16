@@ -10,6 +10,7 @@ import { Repository } from 'typeorm';
 import { Order } from 'src/database/entities/order.entity';
 
 import { UpdateOrderStatusDto } from './order.dto';
+import { withSafeUser } from 'src/common/helpers/safe-user.helper';
 
 @Injectable()
 export class OrderService {
@@ -38,7 +39,7 @@ export class OrderService {
 
     return {
       status: 'success',
-      data: orders,
+      data: orders.map((order) => withSafeUser(order, 'user_id')),
     };
   }
 
@@ -62,7 +63,7 @@ export class OrderService {
 
     if (!order) throw new NotFoundException('Order not found');
 
-    return { status: 'success', data: order };
+    return { status: 'success', data: withSafeUser(order, 'user_id') };
   }
 
   // ─────────────────────────────────────

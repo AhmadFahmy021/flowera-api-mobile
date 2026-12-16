@@ -8,6 +8,7 @@ import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User } from 'src/database/entities/user.entity';
 import { AdminCreateUserDto, AdminUpdateUserDto } from './user.dto';
+import { toSafeUser } from 'src/common/helpers/safe-user.helper';
 
 @Injectable()
 export class AdminUserService {
@@ -22,7 +23,7 @@ export class AdminUserService {
       relations: ['seller', 'seller.store', 'admin'],
       order: { createdAt: 'DESC' },
     });
-    return { status: 'success', data: users };
+    return { status: 'success', data: users.map((user) => toSafeUser(user)) };
   }
 
   /* ── Get One ── */
@@ -35,7 +36,7 @@ export class AdminUserService {
       relations: ['seller', 'seller.store', 'admin'],
     });
     if (!user) throw new NotFoundException('User not found');
-    return { status: 'success', data: user };
+    return { status: 'success', data: toSafeUser(user) };
   }
 
   /* ── Create ── */
@@ -62,7 +63,7 @@ export class AdminUserService {
     return {
       status: 'success',
       message: 'User created successfully',
-      data: user,
+      data: toSafeUser(user),
     };
   }
 
@@ -82,9 +83,21 @@ export class AdminUserService {
       if (existing) throw new BadRequestException('Email already in use');
     }
 
-    const updateData: any = { ...dto };
+    // Whitelist kolom: jangan spread dto mentah (mass assignment ke
+    // refreshToken/googleId/dll). Password kosong = tidak diubah.
+    const updateData: Partial<User> = {};
+    if (dto.name) updateData.name = dto.name;
+    if (dto.email) updateData.email = dto.email;
+    if (dto.phone_number !== undefined) updateData.phone_number = dto.phone_number;
+    if (dto.avatar !== undefined) updateData.avatar = dto.avatar;
     if (dto.password) {
+      if (dto.password.length < 6) {
+        throw new BadRequestException('Password minimal 6 karakter');
+      }
       updateData.password = await bcrypt.hash(dto.password, 10);
+    }
+    if (Object.keys(updateData).length === 0) {
+      return { status: 'success', message: 'Nothing to update' };
     }
 
     await this.userRepository.update(id, updateData);

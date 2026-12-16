@@ -1,8 +1,15 @@
-import { Body, Controller, Delete, Get, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
+import { Roles } from 'src/guards/roles.decorator';
+import { RolesGuard } from 'src/guards/roles.guard';
 import { SubProductCategoriesService } from './sub-product-categories.service';
 import { SubProductCategoriesCreateDto, SubProductCategoriesUpdateDto } from './sub-product-categories.dto';
 
 @Controller('admin/sub-product-categories')
+// Sebelumnya tanpa guard: siapa pun (tanpa login) bisa membuat/menghapus
+// sub-kategori. Sekarang khusus admin, sama seperti product-categories.
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('admin')
 export class SubProductCategoriesController {
   constructor(private readonly subProductCategoriesService: SubProductCategoriesService) {}
   

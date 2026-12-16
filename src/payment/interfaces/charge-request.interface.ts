@@ -1,5 +1,6 @@
 export interface MidtransChargeRequest {
   payment_type: 'qris';
+  // payment_type: 'gopay';
 
   transaction_details: {
     order_id: string;

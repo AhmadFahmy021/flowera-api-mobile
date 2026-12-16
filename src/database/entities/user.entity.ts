@@ -75,7 +75,7 @@ export class User {
   wishlist!: number;
 
   @OneToMany(() => Cart, (cart) => cart.user_id)
-  cart!: number;
+  cart!: Cart[];
 
   @OneToMany(() => Order, (order) => order.user_id)
   order!: number;

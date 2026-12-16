@@ -43,6 +43,13 @@ const USER_TRANSITIONS: Record<string, string[]> = {
 @Injectable()
 export class OrderService {
   private readonly SERVICE_FEE = 1000;
+
+  /**
+   * Metode pembayaran yang sudah punya implementasi charge. Menambah metode
+   * baru: tambahkan di sini + cabang baru di `checkout()` (bagian PAYMENT),
+   * lalu aktifkan entrinya di `src/data/payment/payment-methods.ts` mobile.
+   */
+  private readonly SUPPORTED_PAYMENT_METHODS = ['QRIS'] as const;
   constructor(
     private readonly repositoryHelper: RepositoryHelper,
     private readonly shippingService: ShippingService,
@@ -130,7 +137,9 @@ export class OrderService {
       origin,
       destination,
       weight,
-      "jne:sicepat:ide:sap:jnt:ninja:tiki:lion:anteraja:pos:ncs:rex:rpx:sentral:star:wahana:dse",
+      // Daftar kurir yang diterima RajaOngkir (Komerce). Kode yang tidak
+      // dikenal membuat SELURUH request ditolak 422 — `dse` sudah tidak valid.
+      "jne:sicepat:ide:sap:jnt:ninja:tiki:lion:anteraja:pos:ncs:rex:rpx:sentral:star:wahana:spx",
       "lowest",
     );
   }
@@ -186,10 +195,21 @@ export class OrderService {
       return this.calculateShippingOptionsByStore(
           computedItems.map(item => ({
               store_id: item.store_id,
-              weight_gram: item.weight_gram ?? 1000,
+              weight_gram: this.itemWeight(item.product, item.quantity),
           })),
           destination,
       );
+  }
+
+  /**
+   * Berat kirim satu baris item (gram). Kolom WEIGHT default 0, dan RajaOngkir
+   * menolak berat 0 ("weight: cannot be blank"), jadi 0/kosong → 1000 g.
+   * Dipakai shipping-options & checkout-preview supaya ongkirnya sama.
+   */
+  private itemWeight(product: Product, quantity: number): number {
+    const weight = Number(product.weight);
+    const unitWeight = Number.isFinite(weight) && weight > 0 ? weight : 1000;
+    return unitWeight * Math.max(1, quantity);
   }
 
     private buildSummary(
@@ -288,7 +308,7 @@ export class OrderService {
         await this.calculateShippingOptionsByStore(
             computedItems.map(item => ({
                 store_id: item.store_id,
-                weight_gram: item.product.weight ?? 1000,
+                weight_gram: this.itemWeight(item.product, item.quantity),
             })),
             destination,
         );
@@ -376,6 +396,20 @@ export class OrderService {
     if (!dto.order_items.length) {
       throw new BadRequestException(
         'Order must contain at least one item',
+      );
+    }
+
+    // Default QRIS supaya klien lama (tanpa paymentMethod) tetap jalan.
+    const paymentMethod = String(dto.paymentMethod ?? 'QRIS')
+      .trim()
+      .toUpperCase();
+    if (
+      !(this.SUPPORTED_PAYMENT_METHODS as readonly string[]).includes(
+        paymentMethod,
+      )
+    ) {
+      throw new BadRequestException(
+        `Metode pembayaran ${paymentMethod || '-'} belum didukung. Pilih: ${this.SUPPORTED_PAYMENT_METHODS.join(', ')}`,
       );
     }
 
@@ -525,7 +559,7 @@ export class OrderService {
 
           order_id: order,
 
-          payment_method: "QRIS",
+          payment_method: paymentMethod,
 
           payment_status: "PENDING",
 
@@ -588,8 +622,22 @@ export class OrderService {
 
         payment.payment_url = qrAction?.url;
 
+        // expiry_time Midtrans berformat "YYYY-MM-DD HH:mm:ss" (WIB). Jangan
+        // pernah kirim Invalid Date ke Postgres — fallback 15 menit.
+        const rawExpiry = midtrans.expiry_time
+            ? String(midtrans.expiry_time)
+            : null;
+        const expiry = rawExpiry
+            ? new Date(
+                /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(rawExpiry)
+                    ? `${rawExpiry.replace(' ', 'T')}+07:00`
+                    : rawExpiry,
+              )
+            : null;
         payment.expired_payment_time =
-            new Date(midtrans.expiry_time);
+            expiry && !Number.isNaN(expiry.getTime())
+                ? expiry
+                : new Date(Date.now() + 15 * 60 * 1000);
         payment.payment_response =
             JSON.stringify(midtrans);
         await manager.save(payment);
@@ -766,14 +814,17 @@ export class OrderService {
     image.reply_note = dto.reply_note ?? undefined;
     await this.imageRepository.save(image);
 
-    const newStatus = dto.status === 'CONFIRMED' ? 'DELIVERY' : 'PROSES_PENGERJAAN';
+    // Disetujui → CONFIRM_RECEIVED (siap dikirim). Pengiriman (DELIVERY)
+    // diubah sendiri oleh seller lewat SELLER_TRANSITIONS
+    // CONFIRM_RECEIVED → DELIVERY, saat paket benar-benar dikirim.
+    const newStatus = dto.status === 'CONFIRMED' ? 'CONFIRM_RECEIVED' : 'PROSES_PENGERJAAN';
     await this.orderRepository.update(image.order_id.id, { status: newStatus });
 
     return {
       status: 'success',
       message: dto.status === 'CONFIRMED'
-        ? 'Order confirmed, ready for delivery'
-        : 'Order rejected, seller will revise',
+        ? 'Foto buket disetujui. Penjual akan segera mengirim pesananmu.'
+        : 'Foto buket ditolak. Penjual akan memperbaiki pesananmu.',
     };
   }
 
@@ -817,6 +868,13 @@ export class OrderService {
       throw new BadRequestException(
         "This order does not belong to you",
       );
+    }
+
+    // "Pesanan Diterima" tidak berhubungan dengan foto buket (foto sudah
+    // disetujui jauh sebelumnya), dan status pengiriman ada di level ORDER,
+    // bukan ORDER_ITEM. Jadi ditangani terpisah dari alur konfirmasi foto.
+    if (dto.status === "DITERIMA") {
+      return this.confirmOrderReceived(orderItem.order_id);
     }
 
     const order_image_confirmed = await this.imageRepository.findOne({
@@ -887,5 +945,38 @@ export class OrderService {
             `Order status updated from ${previousStatus} to ${dto.status}`,
     };
 
+  }
+
+  /**
+   * Pembeli mengonfirmasi paket sudah sampai: hanya boleh saat ORDER berstatus
+   * DELIVERY (dikirim seller). Seluruh pesanan + itemnya menjadi DITERIMA.
+   */
+  private async confirmOrderReceived(order: Order) {
+    if (order.status === "DITERIMA") {
+      throw new BadRequestException("Pesanan ini sudah dikonfirmasi diterima");
+    }
+
+    if (order.status !== "DELIVERY") {
+      throw new BadRequestException(
+        `Pesanan belum dikirim penjual, jadi belum bisa dikonfirmasi diterima (status: ${order.status})`,
+      );
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.update(Order, { id: order.id }, {
+        status: "DITERIMA",
+        isCustomerConfirmed: "CONFIRMED",
+      });
+      await manager.update(
+        OrderItem,
+        { order_id: { id: order.id } },
+        { status: "DITERIMA" },
+      );
+    });
+
+    return {
+      status: "success",
+      message: "Terima kasih! Pesanan sudah dikonfirmasi diterima.",
+    };
   }
 }

@@ -99,8 +99,8 @@ export class Product {
   @OneToMany(() => WishlistItem, (wishlistItem) => wishlistItem.wishlist_id)
   wishlist_item!: WishlistItem;
 
-  @OneToMany(() => Cart, (cart) => cart.user_id)
-  cart!: number;
+  @OneToMany(() => Cart, (cart) => cart.product_id)
+  cart!: Cart[];
 
   @OneToMany(() => OrderItem, (orderItem) => orderItem.product_id)
   order_item!: OrderItem[];

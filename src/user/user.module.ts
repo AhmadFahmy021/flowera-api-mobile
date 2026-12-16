@@ -5,6 +5,7 @@ import { HomeModule } from './home/home.module';
 import { ProductModule } from './product/product.module';
 import { ProfileModule } from './profile/profile.module';
 import { AddressModule } from '../address/address.module';
+import { CartModule } from './cart/cart.module';
   
 @Module({
   controllers: [UserController],
@@ -14,6 +15,7 @@ import { AddressModule } from '../address/address.module';
     ProductModule,
     ProfileModule,
     AddressModule,
+    CartModule,
   ]
 })
 export class UserModule {}

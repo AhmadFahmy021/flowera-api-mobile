@@ -55,8 +55,8 @@ export class ProductVariant {
   )
   product_image!: ProductImage;
 
-  @OneToMany(() => Cart, (cart) => cart.user_id)
-  cart!: number;
+  @OneToMany(() => Cart, (cart) => cart.product_variant_id)
+  cart!: Cart[];
 
   @OneToMany(() => OrderItem, (orderItem) => orderItem.product_variant_id)
   order_item!: OrderItem[];

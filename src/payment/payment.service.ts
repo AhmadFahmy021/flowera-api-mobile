@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -105,6 +106,19 @@ export class PaymentService {
 
       throw new InternalServerErrorException(result);
 
+    }
+
+    // Core API Midtrans membalas HTTP 200 walau charge gagal; status aslinya
+    // ada di body (`status_code` "201" = transaksi QRIS dibuat). Tanpa cek ini
+    // respons gagal (mis. 402 "Payment channel is not activated") ikut
+    // disimpan sebagai pembayaran dan expiry_time-nya kosong.
+    const statusCode = String(result?.status_code ?? '');
+    if (statusCode !== '200' && statusCode !== '201') {
+      throw new BadRequestException(
+        `Pembayaran QRIS gagal dibuat (Midtrans ${statusCode || 'error'}): ${
+          result?.status_message ?? 'respons tidak dikenal'
+        }`,
+      );
     }
 
     return result;

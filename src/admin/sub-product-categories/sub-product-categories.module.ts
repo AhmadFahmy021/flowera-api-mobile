@@ -6,13 +6,15 @@ import { SubProductCategories } from 'src/database/entities/sub-product_categori
 import { ProducCategories } from 'src/database/entities/prouct-categories.entity';
 import { CommonModule } from 'src/common/common.module';
 import { Product } from 'src/database/entities/product.entity';
+import { GuardsModule } from 'src/guards/guards.module';
 
 @Module({
   controllers: [SubProductCategoriesController],
   providers: [SubProductCategoriesService],
   imports: [
     TypeOrmModule.forFeature([SubProductCategories, Product, ProducCategories]),
-    CommonModule
+    CommonModule,
+    GuardsModule,
   ]
 })
 export class SubProductCategoriesModule {}

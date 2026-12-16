@@ -10,6 +10,7 @@ import { Seller } from 'src/database/entities/seller.entity';
 import { User } from 'src/database/entities/user.entity';
 import { Store } from 'src/database/entities/store.entity';
 import { AdminCreateSellerDto, AdminUpdateSellerDto } from './seller.dto';
+import { withSafeUser } from 'src/common/helpers/safe-user.helper';
 
 @Injectable()
 export class AdminSellerService {
@@ -30,7 +31,10 @@ export class AdminSellerService {
       relations: ['user', 'store'],
       order: { createdAt: 'DESC' },
     });
-    return { status: 'success', data: sellers };
+    return {
+      status: 'success',
+      data: sellers.map((seller) => withSafeUser(seller, 'user')),
+    };
   }
 
   /* ── Get One ── */
@@ -43,7 +47,7 @@ export class AdminSellerService {
       relations: ['user', 'store'],
     });
     if (!seller) throw new NotFoundException('Seller not found');
-    return { status: 'success', data: seller };
+    return { status: 'success', data: withSafeUser(seller, 'user') };
   }
 
   /* ── Create ── */
@@ -96,7 +100,7 @@ export class AdminSellerService {
     return {
       status: 'success',
       message: 'Seller created successfully',
-      data: seller,
+      data: withSafeUser(seller, 'user'),
     };
   }
 

@@ -246,14 +246,20 @@ export class OrderService {
               );
           }
 
+          // Notifikasi best-effort (lihat NotificationService); data yang
+          // kosong tidak boleh menggagalkan perubahan status.
+          const firstItem = order.order_item?.[0];
+          const imagePath = latestImage.image_url?.startsWith("/")
+              ? latestImage.image_url
+              : `/${latestImage.image_url ?? ""}`;
           await this.notificationService.orderFinishedImage({
-              phone: order.user_id.phone_number,
-              customer_name: order.user_id.name,
+              phone: order.user_id?.phone_number ?? null,
+              customer_name: order.user_id?.name ?? "",
               order_number: order.orderNumber,
-              product_name: order.order_item[0].product_id.name,
-              store_name: order.order_item[0].store_id.name,
-              image_url: `${this.publicFileBaseUrl}${latestImage.image_url}`,
-              order_url: `https://flowera.my.id /profile/orders/${order.orderNumber}`,
+              product_name: firstItem?.product_id?.name ?? "",
+              store_name: firstItem?.store_id?.name ?? "",
+              image_url: `${this.publicFileBaseUrl}${imagePath}`,
+              order_url: `https://flowera.my.id/profile/orders/${order.orderNumber}`,
           });
 
           updateData.status = "CONFIRM_USER";

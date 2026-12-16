@@ -20,17 +20,17 @@ export class Cart {
 
   @ManyToOne(() => User, (user) => user.cart)
   @JoinColumn({ name: 'USER_ID' })
-  user_id!: number;
+  user_id!: User;
 
   @ManyToOne(() => Product, (product) => product.cart)
   @JoinColumn({ name: 'PRODUCT_ID' })
-  product_id!: number;
+  product_id!: Product;
 
   @ManyToOne(() => ProductVariant, (productVariant) => productVariant.cart, {
     nullable: true,
   })
   @JoinColumn({ name: 'PRODUCT_VARIANT_ID' })
-  product_variant_id!: number;
+  product_variant_id!: ProductVariant | null;
 
   @Column({ name: 'QUANTITY', type: 'int' })
   quantity!: number;

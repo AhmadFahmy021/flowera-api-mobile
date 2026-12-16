@@ -47,17 +47,19 @@ export class ShippingService {
         },
       });
 
+      const result = await response.json().catch(() => null);
+
       if (!response.ok) {
+        // statusText sering kosong di fetch Node; alasan asli ada di meta.
+        const reason = result?.meta?.message ?? response.statusText;
         throw new BadRequestException(
-          `RajaOngkir API error: ${response.status} ${response.statusText}`,
+          `RajaOngkir API error: ${response.status}${reason ? ` - ${reason}` : ''}`,
         );
       }
 
-      const result = await response.json();
-
-      if (result.meta?.code !== 200) {
+      if (result?.meta?.code !== 200) {
         throw new BadRequestException(
-          result.meta?.message ?? 'Failed to fetch destinations',
+          result?.meta?.message ?? 'Failed to fetch destinations',
         );
       }
 
@@ -105,17 +107,19 @@ export class ShippingService {
       console.log(response);
       
 
+      const result = await response.json().catch(() => null);
+
       if (!response.ok) {
+        // statusText sering kosong di fetch Node; alasan asli ada di meta.
+        const reason = result?.meta?.message ?? response.statusText;
         throw new BadRequestException(
-          `RajaOngkir API error: ${response.status} ${response.statusText}`,
+          `RajaOngkir API error: ${response.status}${reason ? ` - ${reason}` : ''}`,
         );
       }
 
-      const result = await response.json();
-
-      if (result.meta?.code !== 200) {
+      if (result?.meta?.code !== 200) {
         throw new BadRequestException(
-          result.meta?.message ?? 'Failed to calculate shipping cost',
+          result?.meta?.message ?? 'Failed to calculate shipping cost',
         );
       }
 

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -55,7 +56,8 @@ export class SellerOrderController {
     @Body('note') note?: string,
   ) {
     if (!file) {
-      throw new Error('Image file is required');
+      // 400, bukan 500: klien tidak mengirim field `file`.
+      throw new BadRequestException('Image file is required');
     }
     return this.orderService.uploadOrderImage(id, file, note);
   }

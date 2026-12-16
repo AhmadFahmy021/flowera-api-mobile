@@ -42,9 +42,10 @@ export class ProductService {
                     }
                 },
                 relations: {
-                    product_image: true
+                    product_image: true,
+                    sub_product_categories: true
                 }
-            })            
+            })
 
             if (product.length === 0) {
                 throw new NotFoundException("Product is not found")
@@ -252,6 +253,19 @@ export class ProductService {
                 );
             }
 
+            if (dto.sub_product_categories_id !== undefined) {
+                const subCategoryExists = await this.subProductCategoriesRepository.exists({
+                    where: {
+                        id: dto.sub_product_categories_id
+                    }
+                })
+
+                if (!subCategoryExists) {
+                    throw new NotFoundException("Sub product categories is not found")
+                }
+            }
+
+            // Field yang tidak dikirim (undefined) dilewati TypeORM.
             await this.productRepository.update(
                 {id: product_id},
                 {
@@ -260,6 +274,11 @@ export class ProductService {
                     description: dto.description,
                     price: dto.price,
                     isLifeFlower: dto.isLifeFlower,
+                    weight: dto.weight,
+                    sub_product_categories:
+                        dto.sub_product_categories_id !== undefined
+                            ? { id: dto.sub_product_categories_id }
+                            : undefined,
                 }
             )
 
