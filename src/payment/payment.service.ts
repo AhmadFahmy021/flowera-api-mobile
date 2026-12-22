@@ -23,12 +23,15 @@ import { Repository } from 'typeorm';
 import { Order } from 'src/database/entities/order.entity';
 import * as crypto from "crypto";
 import { OrderItem } from 'src/database/entities/order-item.entity';
+import { OrderNotificationService } from 'src/push/order-notification.service';
+import { isOrderPushEvent } from 'src/push/order-messages';
 
 @Injectable()
 export class PaymentService {
 
   constructor(
     private readonly config: ConfigService,
+    private readonly orderNotifications: OrderNotificationService,
     @InjectRepository(PaymentOrder) private readonly paymentOrderRepository: Repository<PaymentOrder>,
     @InjectRepository(Order) private readonly orderRepository: Repository<Order>,
     @InjectRepository(OrderItem) private readonly orderItemRepository: Repository<OrderItem>
@@ -180,6 +183,8 @@ export class PaymentService {
     settlementTime?: string,
     ) {
 
+    const previousOrderStatus = payment.order_id.status;
+
     payment.status = transactionStatus;
 
     payment.payment_response = JSON.stringify(payload);
@@ -220,6 +225,18 @@ export class PaymentService {
     await this.paymentOrderRepository.save(payment);
 
     await this.orderRepository.save(payment.order_id);
+
+    // Push hanya saat status benar-benar berubah dari UNPAID. Webhook Midtrans,
+    // polling aplikasi, dan cron sinkronisasi bisa memproses transaksi yang
+    // sama berkali-kali; tanpa cek ini pembeli menerima notifikasi berulang.
+    const currentOrderStatus = payment.order_id.status;
+    if (
+      previousOrderStatus === "UNPAID" &&
+      currentOrderStatus !== previousOrderStatus &&
+      isOrderPushEvent(currentOrderStatus)
+    ) {
+      void this.orderNotifications.notify(payment.order_id.id, currentOrderStatus);
+    }
 
     return payment;
     }

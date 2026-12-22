@@ -11,10 +11,13 @@ import { Order } from 'src/database/entities/order.entity';
 
 import { UpdateOrderStatusDto } from './order.dto';
 import { withSafeUser } from 'src/common/helpers/safe-user.helper';
+import { OrderNotificationService } from 'src/push/order-notification.service';
+import { isOrderPushEvent } from 'src/push/order-messages';
 
 @Injectable()
 export class OrderService {
   constructor(
+    private readonly orderNotifications: OrderNotificationService,
     @InjectRepository(Order)
     private readonly orderRepository: Repository<Order>,
   ) {}
@@ -80,6 +83,14 @@ export class OrderService {
     const updateData: any = { status: dto.status };
 
     await this.orderRepository.update(id, updateData);
+
+    if (
+      order.status !== dto.status &&
+      dto.status !== 'REVISION_REQUESTED' &&
+      isOrderPushEvent(dto.status)
+    ) {
+      void this.orderNotifications.notify(id, dto.status);
+    }
 
     return { status: 'success', message: `Order status updated to ${dto.status}` };
   }

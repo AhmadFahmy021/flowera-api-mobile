@@ -11,6 +11,7 @@ import { OrderImageConfirmed } from 'src/database/entities/order-image-confirmed
 import { CommonModule } from 'src/common/common.module';
 import { GuardsModule } from 'src/guards/guards.module';
 import { Store } from 'src/database/entities/store.entity';
+import { PushModule } from 'src/push/push.module';
 
 @Module({
   controllers: [SellerOrderController],
@@ -19,6 +20,7 @@ import { Store } from 'src/database/entities/store.entity';
     TypeOrmModule.forFeature([Order, OrderItem, OrderImageConfirmed, Store]),
     CommonModule,
     GuardsModule,
+    PushModule,
   ],
 })
 export class OrderModule {}

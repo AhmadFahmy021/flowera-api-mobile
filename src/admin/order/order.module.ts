@@ -8,6 +8,7 @@ import { Order } from 'src/database/entities/order.entity';
 
 import { CommonModule } from 'src/common/common.module';
 import { GuardsModule } from 'src/guards/guards.module';
+import { PushModule } from 'src/push/push.module';
 
 @Module({
   controllers: [AdminOrderController],
@@ -16,6 +17,7 @@ import { GuardsModule } from 'src/guards/guards.module';
     TypeOrmModule.forFeature([Order]),
     CommonModule,
     GuardsModule,
+    PushModule,
   ],
 })
 export class OrderModule {}

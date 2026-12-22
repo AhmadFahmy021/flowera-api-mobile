@@ -18,6 +18,7 @@ import { CommonModule } from 'src/common/common.module';
 import { GuardsModule } from 'src/guards/guards.module';
 import { ShippingModule } from 'src/shipping/shipping.module';
 import { PaymentService } from 'src/payment/payment.service';
+import { PushModule } from 'src/push/push.module';
 
 @Module({
   controllers: [OrderController],
@@ -36,7 +37,8 @@ import { PaymentService } from 'src/payment/payment.service';
     ]),
     CommonModule,
     GuardsModule,
-    ShippingModule
+    ShippingModule,
+    PushModule,
   ],
 })
 export class OrderModule {}

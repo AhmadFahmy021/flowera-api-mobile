@@ -17,6 +17,8 @@ import { MinioService } from 'src/common/services/minio.service';
 import { UpdateOrderStatusDto } from './order.dto';
 import { Store } from 'src/database/entities/store.entity';
 import { NotificationService } from 'src/common/services/notification.service';
+import { OrderNotificationService } from 'src/push/order-notification.service';
+import { isOrderPushEvent } from 'src/push/order-messages';
 
 const SELLER_TRANSITIONS: Record<string, string[]> = {
   PAID: [
@@ -47,6 +49,7 @@ export class OrderService {
   constructor(
     private readonly minioService: MinioService,
     private readonly notificationService: NotificationService,
+    private readonly orderNotifications: OrderNotificationService,
     private readonly config: ConfigService,
 
 
@@ -270,6 +273,11 @@ export class OrderService {
     }
 
     await this.orderRepository.update(id, updateData);
+
+    // Push ke pembeli: dikonfirmasi / dikerjakan / cek foto hasil / dikirim.
+    if (isOrderPushEvent(updateData.status)) {
+      void this.orderNotifications.notify(id, updateData.status);
+    }
 
     return {
       status: "success",

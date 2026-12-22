@@ -22,6 +22,7 @@ import { ShippingCostResponse, ShippingService } from 'src/shipping/shipping.ser
 import { CheckoutDto, CheckoutPreviewDto, ConfirmImageDto, ShippingOptionStoreDto, UpdateOrderStatusDto } from './order.dto';
 import { PaymentService } from 'src/payment/payment.service';
 import { NotificationService } from 'src/common/services/notification.service';
+import { OrderNotificationService } from 'src/push/order-notification.service';
 
 interface ShippingOptionStore {
     store_id: number;
@@ -56,6 +57,7 @@ export class OrderService {
     private readonly paymentService: PaymentService,
      private readonly dataSource: DataSource,
      private readonly notificationService: NotificationService,
+    private readonly orderNotifications: OrderNotificationService,
 
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
@@ -820,6 +822,13 @@ export class OrderService {
     const newStatus = dto.status === 'CONFIRMED' ? 'CONFIRM_RECEIVED' : 'PROSES_PENGERJAAN';
     await this.orderRepository.update(image.order_id.id, { status: newStatus });
 
+    // Push ke penjual: hasil disetujui (siap kirim) atau diminta revisi.
+    void this.orderNotifications.notify(
+      image.order_id.id,
+      dto.status === 'CONFIRMED' ? 'CONFIRM_RECEIVED' : 'REVISION_REQUESTED',
+      { note: dto.reply_note },
+    );
+
     return {
       status: 'success',
       message: dto.status === 'CONFIRMED'
@@ -973,6 +982,8 @@ export class OrderService {
         { status: "DITERIMA" },
       );
     });
+
+    void this.orderNotifications.notify(order.id, "DITERIMA");
 
     return {
       status: "success",
