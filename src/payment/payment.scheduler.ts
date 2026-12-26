@@ -21,7 +21,18 @@ export class PaymentScheduler {
             "Sync Pending Payment..."
         );
 
-        await this.paymentService.syncPendingPayments();
+        try {
+
+            await this.paymentService.syncPendingPayments();
+
+        } catch (error) {
+
+            // Misalnya DNS/koneksi database putus sebentar; dicoba lagi di jadwal berikutnya.
+            this.logger.warn(
+                `Sync pending payment gagal, dicoba lagi di jadwal berikutnya: ${error instanceof Error ? error.message : String(error)}`
+            );
+
+        }
 
     }
 
