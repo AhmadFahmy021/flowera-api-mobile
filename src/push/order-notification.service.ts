@@ -63,6 +63,7 @@ export class OrderNotificationService {
         storeName: storeNames.length === 1 ? storeNames[0] : 'Penjual',
         buyerName: order.user_id?.name ?? '',
         note: extra.note,
+        deliveryDate: order.deliveryDate,
       });
 
       for (const message of messages) {

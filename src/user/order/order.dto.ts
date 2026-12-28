@@ -7,6 +7,7 @@ import {
   ValidateNested,
   Min,
   IsIn,
+  Matches,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ShippingCostResponse } from 'src/shipping/shipping.service';
@@ -84,6 +85,11 @@ export class CheckoutDto {
   @IsString()
   @IsOptional()
   note?: string;
+
+  /** Booking: tanggal tiba `YYYY-MM-DD`. Kosong = kirim secepatnya. */
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsOptional()
+  delivery_date?: string;
 
   @IsString()
   @IsNotEmpty()

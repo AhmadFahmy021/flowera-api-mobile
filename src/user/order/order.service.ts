@@ -17,6 +17,11 @@ import { PaymentOrder } from 'src/database/entities/payment-order.entity';
 import { OrderImageConfirmed } from 'src/database/entities/order-image-confirmed.entity';
 import { Address } from 'src/database/entities/address.entity';
 
+import {
+  BOOKING_MAX_DAYS,
+  BOOKING_PREPARATION_DAYS,
+  planBooking,
+} from 'src/common/helpers/booking.helper';
 import { RepositoryHelper } from 'src/common/helpers/repository.helper';
 import { ShippingCostResponse, ShippingService } from 'src/shipping/shipping.service';
 import { CheckoutDto, CheckoutPreviewDto, ConfirmImageDto, ShippingOptionStoreDto, UpdateOrderStatusDto } from './order.dto';
@@ -362,6 +367,13 @@ export class OrderService {
 
               shipping_options: shippingOptions,
 
+              // Klien hanya menawarkan booking bila aturan ini ada, jadi
+              // tanggal tidak pernah diabaikan diam-diam oleh backend lama.
+              booking: {
+                  preparation_days: BOOKING_PREPARATION_DAYS,
+                  max_days: BOOKING_MAX_DAYS,
+              },
+
               summary: {
                   items_total: itemsTotal,
                   service_fee: serviceFee,
@@ -413,6 +425,21 @@ export class OrderService {
       throw new BadRequestException(
         `Metode pembayaran ${paymentMethod || '-'} belum didukung. Pilih: ${this.SUPPORTED_PAYMENT_METHODS.join(', ')}`,
       );
+    }
+
+    // ===========================
+    // BOOKING
+    // ===========================
+
+    const booking = dto.delivery_date
+      ? planBooking(
+          dto.delivery_date,
+          dto.shipping.map((ship) => ship.shipping_etd),
+        )
+      : null;
+
+    if (booking?.error !== undefined) {
+      throw new BadRequestException(booking.error);
     }
 
     // ===========================
@@ -508,6 +535,8 @@ export class OrderService {
           shipping_total: summary.shippingTotal,
           total: summary.total,
           note: dto.note,
+          deliveryDate: booking?.schedule.deliveryDate,
+          workStartDate: booking?.schedule.workStartDate,
           isCustomerConfirmed: "NOT_CONFIRMED",
           address,
       });

@@ -19,6 +19,7 @@ import { GuardsModule } from './guards/guards.module';
 import { PaymentModule } from './payment/payment.module';
 import { FilesModule } from './files/files.module';
 import { PushModule } from './push/push.module';
+import { BookingModule } from './booking/booking.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { PushModule } from './push/push.module';
     PaymentModule,
     FilesModule,
     PushModule,
+    BookingModule,
     ScheduleModule.forRoot()
   ],
   controllers: [AppController],

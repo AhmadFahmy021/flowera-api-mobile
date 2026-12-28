@@ -1,3 +1,5 @@
+import { formatBookingDate } from '../common/helpers/booking.helper';
+
 /**
  * Teks notifikasi status pesanan, dipisah dari service supaya mudah dibaca
  * dan diuji tanpa database.
@@ -5,7 +7,7 @@
  * Setiap event menghasilkan pesan untuk pembeli dan/atau penjual. Event sama
  * dengan status ORDER yang baru, kecuali `REVISION_REQUESTED` (pembeli menolak
  * foto hasil → status kembali ke PROSES_PENGERJAAN, tapi yang perlu tahu
- * justru penjual).
+ * justru penjual) dan `BOOKING_REMINDER` (pengingat terjadwal, status tetap).
  */
 
 export const ORDER_PUSH_EVENTS = [
@@ -20,6 +22,7 @@ export const ORDER_PUSH_EVENTS = [
   'EXPIRED',
   'CANCELLED',
   'FAILED',
+  'BOOKING_REMINDER',
 ] as const;
 
 export type OrderPushEvent = (typeof ORDER_PUSH_EVENTS)[number];
@@ -32,6 +35,8 @@ export interface OrderMessageContext {
   buyerName: string;
   /** Catatan revisi dari pembeli (REVISION_REQUESTED). */
   note?: string | null;
+  /** Tanggal tiba booking, `YYYY-MM-DD`. */
+  deliveryDate?: string | null;
 }
 
 export interface OrderPushMessage {
@@ -64,6 +69,9 @@ export function buildOrderMessages(
   const no = ctx.orderNumber;
   const store = ctx.storeName || 'Penjual';
   const buyer = ctx.buyerName || 'Pembeli';
+  const bookingDate = ctx.deliveryDate
+    ? formatBookingDate(ctx.deliveryDate)
+    : null;
 
   switch (event) {
     case 'PAID':
@@ -75,8 +83,10 @@ export function buildOrderMessages(
         },
         {
           audience: 'seller',
-          title: 'Pesanan baru masuk',
-          body: `Pesanan ${no} dari ${buyer} sudah dibayar. Segera konfirmasi pesanannya.`,
+          title: bookingDate ? 'Booking baru masuk' : 'Pesanan baru masuk',
+          body: bookingDate
+            ? `Booking ${no} dari ${buyer} untuk ${bookingDate} sudah dibayar. Segera konfirmasi pesanannya.`
+            : `Pesanan ${no} dari ${buyer} sudah dibayar. Segera konfirmasi pesanannya.`,
         },
       ];
     case 'CONFIRM_SELLER':
@@ -163,5 +173,20 @@ export function buildOrderMessages(
           body: `Pembayaran pesanan ${no} ditolak. Silakan buat pesanan baru.`,
         },
       ];
+    case 'BOOKING_REMINDER': {
+      const when = bookingDate ?? 'tanggal acara';
+      return [
+        {
+          audience: 'seller',
+          title: 'Waktunya merangkai booking',
+          body: `Booking ${no} harus tiba ${when}. Buka pesanannya dan mulai kerjakan hari ini.`,
+        },
+        {
+          audience: 'buyer',
+          title: 'Booking-mu segera dirangkai',
+          body: `Pesanan ${no} untuk ${when} masuk jadwal pengerjaan ${store}.`,
+        },
+      ];
+    }
   }
 }

@@ -58,6 +58,18 @@ export class Order {
   @Column({ name: 'NOTE', type: 'text', nullable: true })
   note?: string;
 
+  /** Tanggal tiba yang diminta pembeli (booking); kosong = kirim secepatnya. */
+  @Column({ name: 'DELIVERY_DATE', type: 'date', nullable: true })
+  deliveryDate?: string | null;
+
+  /** Hari paling awal penjual boleh mulai merangkai booking. */
+  @Column({ name: 'WORK_START_DATE', type: 'date', nullable: true })
+  workStartDate?: string | null;
+
+  /** Terisi setelah pengingat booking dikirim, supaya tidak dobel. */
+  @Column({ name: 'BOOKING_REMINDED_AT', type: 'timestamp', nullable: true })
+  bookingRemindedAt?: Date | null;
+
   @CreateDateColumn({ name: 'CREATED_AT' })
   createdAt!: Date;
 

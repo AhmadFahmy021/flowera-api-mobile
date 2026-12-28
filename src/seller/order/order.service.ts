@@ -19,6 +19,10 @@ import { Store } from 'src/database/entities/store.entity';
 import { NotificationService } from 'src/common/services/notification.service';
 import { OrderNotificationService } from 'src/push/order-notification.service';
 import { isOrderPushEvent } from 'src/push/order-messages';
+import {
+  formatBookingDate,
+  toJakartaDate,
+} from 'src/common/helpers/booking.helper';
 
 const SELLER_TRANSITIONS: Record<string, string[]> = {
   PAID: [
@@ -124,6 +128,8 @@ export class OrderService {
                 status: true,
                 total: true,
                 createdAt: true,
+                deliveryDate: true,
+                workStartDate: true,
 
                 user_id: {
                     id: true,
@@ -214,6 +220,17 @@ export class OrderService {
     if (!allowedTransitions.includes(dto.status)) {
       throw new BadRequestException(
         `Cannot transition from ${order.status} to ${dto.status}. Allowed: ${allowedTransitions.join(", ")}`
+      );
+    }
+
+    // Bunga booking dirangkai mendekati tanggalnya supaya tetap segar.
+    if (
+      dto.status === "PROSES_PENGERJAAN" &&
+      order.workStartDate &&
+      toJakartaDate(new Date()) < order.workStartDate
+    ) {
+      throw new BadRequestException(
+        `Booking ini baru bisa dikerjakan mulai ${formatBookingDate(order.workStartDate)}.`,
       );
     }
 
