@@ -36,3 +36,27 @@ export function withSafeUser<T extends object, K extends keyof T>(
   if (!nested || typeof nested !== 'object') return entity;
   return { ...entity, [key]: toSafeUser(nested as object) } as T;
 }
+
+/** Data pembeli yang boleh dilihat penjual pada sebuah pesanan. */
+const ORDER_CUSTOMER_FIELDS = [
+  'id',
+  'name',
+  'email',
+  'phone_number',
+  'avatar',
+] as const;
+
+/**
+ * Pembeli untuk penjual: hanya kolom di atas, supaya kolom baru di `User`
+ * tidak otomatis ikut terkirim.
+ */
+export function toOrderCustomer(
+  user: object | null | undefined,
+): Record<string, unknown> | null {
+  if (!user) return null;
+
+  const source = user as Record<string, unknown>;
+  return Object.fromEntries(
+    ORDER_CUSTOMER_FIELDS.map((field) => [field, source[field] ?? null]),
+  );
+}

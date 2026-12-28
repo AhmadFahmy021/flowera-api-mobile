@@ -35,22 +35,24 @@ export class SellerOrderController {
   @Get(':id')
   @Roles('seller')
   findOne(@Req() req, @Param('id') id: string) {
-    return this.orderService.findOne(id);
+    return this.orderService.findOne(req.user.sid, id);
   }
 
   @Patch(':id/status')
   @Roles('seller')
   updateStatus(
+    @Req() req,
     @Param('id') id: string,
     @Body() dto: UpdateOrderStatusDto,
   ) {
-    return this.orderService.updateStatus(id, dto);
+    return this.orderService.updateStatus(req.user.sid, id, dto);
   }
 
   @Post(':id/upload-image')
   @Roles('seller')
   @UploadFile('orders/confirm')
   uploadImage(
+    @Req() req,
     @Param('id') id: string,
     @UploadedFile() file: Express.Multer.File,
     @Body('note') note?: string,
@@ -59,6 +61,6 @@ export class SellerOrderController {
       // 400, bukan 500: klien tidak mengirim field `file`.
       throw new BadRequestException('Image file is required');
     }
-    return this.orderService.uploadOrderImage(id, file, note);
+    return this.orderService.uploadOrderImage(req.user.sid, id, file, note);
   }
 }

@@ -19,6 +19,7 @@ import { Store } from 'src/database/entities/store.entity';
 import { NotificationService } from 'src/common/services/notification.service';
 import { OrderNotificationService } from 'src/push/order-notification.service';
 import { isOrderPushEvent } from 'src/push/order-messages';
+import { toOrderCustomer } from 'src/common/helpers/safe-user.helper';
 import {
   formatBookingDate,
   toJakartaDate,
@@ -79,6 +80,22 @@ export class OrderService {
       ''
     ).replace(/\/+$/, '');
   }
+
+  /**
+   * Pesanan hanya boleh dibuka penjual yang punya item di dalamnya. Pesanan
+   * toko lain dijawab 404, sama seperti pesanan yang tidak ada.
+   */
+  private async assertOwnOrder(sellerId: number, orderId: number) {
+    const owned = await this.orderItemRepository.exists({
+      where: {
+        order_id: { id: orderId },
+        store_id: { seller: { id: sellerId } },
+      },
+      withDeleted: true,
+    });
+    if (!owned) throw new NotFoundException('Order not found');
+  }
+
   // ─────────────────────────────────────
   // Get Orders by Store
   // ─────────────────────────────────────
@@ -179,27 +196,36 @@ export class OrderService {
   // ─────────────────────────────────────
   // Get Order Detail
   // ─────────────────────────────────────
-  async findOne(orderId: string) {
+  async findOne(sellerId: number, orderId: string) {
     const id = Number(orderId);
     if (isNaN(id)) throw new BadRequestException('Invalid order ID');
+    await this.assertOwnOrder(sellerId, id);
 
     const order = await this.orderRepository.findOne({
       where: { id },
       relations: ['user_id', 'order_item', 'order_item.product_id', 'order_item.product_variant_id', 'order_item.store_id', 'order_image_confirmed'],
     });
     if (!order) throw new NotFoundException('Order not found');
-    return { status: 'success', data: order };
+    return {
+      status: 'success',
+      data: { ...order, user_id: toOrderCustomer(order.user_id as object) },
+    };
   }
 
   // ─────────────────────────────────────
   // Update Order Status (with transition validation)
   // ─────────────────────────────────────
-  async updateStatus(orderId: string, dto: UpdateOrderStatusDto) {
+  async updateStatus(
+    sellerId: number,
+    orderId: string,
+    dto: UpdateOrderStatusDto,
+  ) {
     const id = Number(orderId);
 
     if (isNaN(id)) {
       throw new BadRequestException("Invalid order ID");
     }
+    await this.assertOwnOrder(sellerId, id);
 
     const order = await this.orderRepository.findOne({
       where: { id },
@@ -305,9 +331,15 @@ export class OrderService {
   // ─────────────────────────────────────
   // Upload Order Image (proof of work)
   // ─────────────────────────────────────
-  async uploadOrderImage(orderId: string, file: Express.Multer.File, note?: string) {
+  async uploadOrderImage(
+    sellerId: number,
+    orderId: string,
+    file: Express.Multer.File,
+    note?: string,
+  ) {
     const id = Number(orderId);
     if (isNaN(id)) throw new BadRequestException('Invalid order ID');
+    await this.assertOwnOrder(sellerId, id);
 
     const order = await this.orderRepository.findOne({ where: { id }, relations: ['user_id'] });
     if (!order) throw new NotFoundException('Order not found');
