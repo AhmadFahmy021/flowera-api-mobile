@@ -25,18 +25,19 @@ export class ProductController {
   }
   
   @Put('update')
-  update(@Query('product') product_id: number, @Body() dto: ProductUpdateDto){
-    return this.productService.update(product_id, dto)
+  update(@Req() req, @Query('product') product_id: number, @Body() dto: ProductUpdateDto){
+    return this.productService.update(req.user.sid, product_id, dto)
   }
 
   @Delete('delete')
-  delete(@Query('product') product_id: number){
-    return this.productService.delete(product_id);
+  delete(@Req() req, @Query('product') product_id: number){
+    return this.productService.delete(req.user.sid, product_id);
   }
 
   @Post(':product_id/images')
   @UploadFiles('products')
   uploadImages(
+      @Req() req,
       @Param('product_id')
       product_id: number,
 
@@ -47,6 +48,7 @@ export class ProductController {
       dto: UploadProductImageDto,
   ){
       return this.productService.uploadImages(
+          req.user.sid,
           product_id,
           files,
           dto.defaultIndex
@@ -54,7 +56,7 @@ export class ProductController {
   }
 
   @Post('images/default/:imageProduct')
-  setDefaultImage(@Param("imageProduct") image_product_id: number, @Body("product_id") product_id: number){
-    return this.productService.setDefaultImage(image_product_id, product_id)
+  setDefaultImage(@Req() req, @Param("imageProduct") image_product_id: number, @Body("product_id") product_id: number){
+    return this.productService.setDefaultImage(req.user.sid, image_product_id, product_id)
   }
 }

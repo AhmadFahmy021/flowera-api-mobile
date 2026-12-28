@@ -6,6 +6,7 @@ import { Repository } from 'typeorm';
 import { ProductCreateDto, ProductUpdateDto, UploadProductImageDto } from './product.dto';
 import { RepositoryHelper } from 'src/common/helpers/repository.helper';
 import { Store } from 'src/database/entities/store.entity';
+import { assertOwnProduct, toEntityId } from 'src/common/helpers/product-ownership.helper';
 import { SlugHelper } from 'src/common/helpers/slug.helper';
 import { ProductImage } from 'src/database/entities/product-image.entity';
 import { MinioService } from 'src/common/services/minio.service';
@@ -130,22 +131,12 @@ export class ProductService {
     }
 
     async uploadImages(
+        seller_id: number,
         product_id: number,
         files: Express.Multer.File[],
         defaultIndex?: number,
     ) {
-        const product =
-            await this.productRepository.findOne({
-                where: {
-                    id: product_id,
-                },
-            });
-
-        if (!product) {
-            throw new NotFoundException(
-                'Product is not found',
-            );
-        }
+        product_id = await assertOwnProduct(this.productRepository, seller_id, product_id);
 
         if (
             defaultIndex !== undefined ||
@@ -186,7 +177,7 @@ export class ProductService {
                                 ? index == defaultIndex
                                 : index == 0, // file pertama jadi default
                         product: {
-                            id: product.id,
+                            id: product_id,
                         },
                     },
                 );
@@ -204,9 +195,20 @@ export class ProductService {
     }
 
     async setDefaultImage(
+        seller_id: number,
         image_id: number,
         product_id: number,
     ) {
+        product_id = await assertOwnProduct(this.productRepository, seller_id, product_id);
+
+        const imageId = toEntityId(image_id);
+        const imageExists = imageId !== null && await this.productImageRepository.exists({
+            where: { id: imageId, product: { id: product_id } },
+        });
+        if (!imageExists) {
+            throw new NotFoundException("Product image is not found")
+        }
+
         await this.productImageRepository.update(
             {
                 product: {
@@ -220,7 +222,7 @@ export class ProductService {
 
         await this.productImageRepository.update(
             {
-                id: image_id,
+                id: imageId,
             },
             {
                 isDefault: true,
@@ -233,17 +235,9 @@ export class ProductService {
         }
     }
 
-    async update(product_id: number, dto: ProductUpdateDto){
+    async update(seller_id: number, product_id: number, dto: ProductUpdateDto){
         try {
-            const product = await this.productRepository.exists({
-                where: {
-                    id: product_id
-                }
-            })
-
-            if (!product) {
-                throw new NotFoundException("Product is not found")
-            }
+            product_id = await assertOwnProduct(this.productRepository, seller_id, product_id);
 
             let slug: string | undefined;
 
@@ -291,17 +285,9 @@ export class ProductService {
         }
     }
 
-    async delete(product_id: number){
+    async delete(seller_id: number, product_id: number){
         try {
-            const product = await this.productRepository.exists({
-                where: {
-                    id: product_id
-                }
-            })
-
-            if (!product) {
-                throw new NotFoundException("Product is not found")
-            }
+            product_id = await assertOwnProduct(this.productRepository, seller_id, product_id);
 
             const productImages =
                 await this.productImageRepository.find({

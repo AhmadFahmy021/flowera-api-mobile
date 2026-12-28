@@ -25,16 +25,16 @@ export class ProductVariantController {
   }
   @Post("create")
   @UploadFile("variants")
-  create(@Body() dto: ProductVariantCreateDto, @UploadedFile() file: Express.Multer.File){
-    return this.productVariantService.create(dto.product_id, dto, file);
+  create(@Req() req, @Body() dto: ProductVariantCreateDto, @UploadedFile() file: Express.Multer.File){
+    return this.productVariantService.create(req.user.sid, dto.product_id, dto, file);
   }
   @Put("update/:product_variant_id")
   @UploadFile("variants")
-  update(@Param("product_variant_id") param, @Body() dto: ProductVariantUpdateDto, @UploadedFile() file: Express.Multer.File){
-    return this.productVariantService.update(param, dto, file);
+  update(@Req() req, @Param("product_variant_id") param, @Body() dto: ProductVariantUpdateDto, @UploadedFile() file: Express.Multer.File){
+    return this.productVariantService.update(req.user.sid, param, dto, file);
   }
   @Delete("delete/:product_variant_id")
-  delete(@Param("product_variant_id") param){
-    return this.productVariantService.deleted(param)
+  delete(@Req() req, @Param("product_variant_id") param){
+    return this.productVariantService.deleted(req.user.sid, param)
   }
 }

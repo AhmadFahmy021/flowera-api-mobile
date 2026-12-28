@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AddonProduct } from 'src/database/entities/addon-product.entity';
 import { ProductImage } from 'src/database/entities/product-image.entity';
@@ -8,6 +8,7 @@ import { RepositoryHelper } from 'src/common/helpers/repository.helper';
 import { MinioService } from 'src/common/services/minio.service';
 import { ProductVariant } from 'src/database/entities/product-variant.entity';
 import { Product } from 'src/database/entities/product.entity';
+import { assertOwnProduct, toEntityId } from 'src/common/helpers/product-ownership.helper';
 
 @Injectable()
 export class AddonProductService {
@@ -20,8 +21,34 @@ export class AddonProductService {
         @InjectRepository(AddonProduct) private readonly addonProductRepository: Repository<AddonProduct>,
     ){}
 
-    async getDataByProduct(product_id: number){
+    /** Add-on milik toko penjual ini, lewat produk atau variannya, atau `null`. */
+    private findOwnAddon(seller_id: number, addon_product_id: number){
+        const id = toEntityId(addon_product_id);
+        const sellerId = toEntityId(seller_id);
+        if (id === null || sellerId === null) return null;
+
+        const ownProduct = { store: { seller: { id: sellerId } } };
+        return this.addonProductRepository.findOne({
+            where: [
+                { id, product: ownProduct },
+                { id, product_variant: { product: ownProduct } },
+            ]
+        })
+    }
+
+    private async assertOwnVariant(seller_id: number, product_variant_id: number){
+        const id = toEntityId(product_variant_id);
+        const sellerId = toEntityId(seller_id);
+        const owned = id !== null && sellerId !== null &&
+            await this.productVariantRepository.exists({
+                where: { id, product: { store: { seller: { id: sellerId } } } }
+            });
+        if (!owned) throw new NotFoundException("Product variant is not found");
+    }
+
+    async getDataByProduct(seller_id: number, product_id: number){
         try {
+            product_id = await assertOwnProduct(this.productRepository, seller_id, product_id);
             const addon_product = await this.addonProductRepository.find({
                 where: {
                     product: {
@@ -43,42 +70,25 @@ export class AddonProductService {
         }
     }
 
-    async create(dto: AddOnProductCreateDto, file: Express.Multer.File){
+    async create(seller_id: number, dto: AddOnProductCreateDto, file: Express.Multer.File){
         try {
-            let product;
-            let product_variant;
-
-            if (dto.product_id) {
-                product = await this.productRepository.find({
-                    where: {
-                        id: dto.product_id
-                    }
-                })
-
-                if (!product) {
-                    throw new NotFoundException("Product is not found");
-                }
+            if (dto.product_id === undefined && dto.product_variant_id === undefined) {
+                throw new BadRequestException("product_id or product_variant_id is required");
+            }
+            if (dto.product_id !== undefined) {
+                await assertOwnProduct(this.productRepository, seller_id, dto.product_id);
+            }
+            if (dto.product_variant_id !== undefined) {
+                await this.assertOwnVariant(seller_id, dto.product_variant_id);
             }
 
-            if (dto.product_variant_id) {
-                product = await this.productVariantRepository.find({
-                    where: {
-                        id: dto.product_variant_id
-                    }
-                })
-
-                if (!product) {
-                    throw new NotFoundException("Product variant is not found");
-                }
-            }
             const addon = await this.repositoryHelper.createAndSave(
                 this.addonProductRepository,
                 {
                     title: dto.title,
                     price: dto.price,
-                    product: {
-                        id: dto.product_id
-                    }
+                    ...(dto.product_id !== undefined && { product: { id: dto.product_id } }),
+                    ...(dto.product_variant_id !== undefined && { product_variant: { id: dto.product_variant_id } }),
                 }
             )
             if (file) {
@@ -95,16 +105,17 @@ export class AddonProductService {
         }
     }
 
-    async update(addon_product_id: number, dto: AddProductUpdateDto, file: Express.Multer.File){
+    async update(seller_id: number, addon_product_id: number, dto: AddProductUpdateDto, file: Express.Multer.File){
         try {
-            const addon_product = await this.addonProductRepository.findOne({
-                where: {
-                    id: addon_product_id
-                }
-            })
+            const addon_product = await this.findOwnAddon(seller_id, addon_product_id)
 
             if (!addon_product) {
                 throw new NotFoundException("Addon product is not found");
+            }
+
+            // Pindah produk hanya ke produk milik sendiri.
+            if (dto.product_id !== undefined) {
+                await assertOwnProduct(this.productRepository, seller_id, dto.product_id);
             }
 
             const productImage = await this.productImageRepository.findOne({
@@ -144,9 +155,7 @@ export class AddonProductService {
                 {
                     title: dto.title,
                     price: dto.price,
-                    product: {
-                        id: dto.product_id
-                    }
+                    ...(dto.product_id !== undefined && { product: { id: dto.product_id } }),
                 }
             )
             
@@ -158,13 +167,9 @@ export class AddonProductService {
             throw error;
         }
     }
-    async deleted(addon_product_id: number){
+    async deleted(seller_id: number, addon_product_id: number){
         try {
-            const addon_product = await this.addonProductRepository.findOne({
-                where: {
-                    id: addon_product_id
-                }
-            })
+            const addon_product = await this.findOwnAddon(seller_id, addon_product_id)
 
             if (!addon_product) {
                 throw new NotFoundException("Addon product is not found")
@@ -194,7 +199,7 @@ export class AddonProductService {
                 message: "Addon product is successfully deleted"
             }
         } catch (error) {
-            
+            throw error;
         }
     }
 }
