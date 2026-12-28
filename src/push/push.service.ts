@@ -6,6 +6,7 @@ import { In, Repository } from 'typeorm';
 import { PushToken } from 'src/database/entities/push-token.entity';
 import { User } from 'src/database/entities/user.entity';
 
+import { type ExpoRequestError, groupTokensByProject } from './expo-project-groups';
 import { RegisterPushTokenDto } from './push.dto';
 
 /** Expo Push API: https://docs.expo.dev/push-notifications/sending-notifications/ */
@@ -233,8 +234,11 @@ export class PushService {
       });
       const json = (await response.json().catch(() => null)) as {
         data?: unknown;
-        errors?: { message?: string }[];
+        errors?: ExpoRequestError[];
       } | null;
+
+      const groups = groupTokensByProject(json?.errors?.[0], chunk);
+      if (groups) return this.postGroups(groups, chunk, message);
 
       if (!response.ok || !Array.isArray(json?.data)) {
         const reason =
@@ -249,6 +253,26 @@ export class PushService {
       this.logger.warn(`Gagal menghubungi Expo push: ${reason}`);
       return chunk.map(() => ({ status: 'error', message: reason }));
     }
+  }
+
+  /** Kirim ulang per project Expo; urutan ticket tetap mengikuti `chunk`. */
+  private async postGroups(
+    groups: string[][],
+    chunk: string[],
+    message: PushMessage,
+  ): Promise<PushTicket[]> {
+    const ticketByToken = new Map<string, PushTicket>();
+    for (const group of groups) {
+      const tickets = await this.postChunk(group, message);
+      group.forEach((token, index) => ticketByToken.set(token, tickets[index]));
+    }
+    return chunk.map(
+      (token) =>
+        ticketByToken.get(token) ?? {
+          status: 'error',
+          message: 'Expo tidak mengembalikan ticket.',
+        },
+    );
   }
 
   /** Token yang di-uninstall/di-reset tidak akan pernah valid lagi. */
