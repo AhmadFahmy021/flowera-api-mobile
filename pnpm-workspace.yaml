@@ -1,5 +1,7 @@
 allowBuilds:
   bcrypt: true
+  # Dependensi opsional TypeORM yang tidak dipakai. Tanpa baris ini pnpm install gagal.
+  oracledb: false
   unrs-resolver: true
 ignoredBuiltDependencies:
   - bcrypt

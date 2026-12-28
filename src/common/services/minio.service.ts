@@ -173,7 +173,9 @@ export class MinioService {
 
       region: this.config.get<string>('S3_REGION', 'us-east-1'),
 
-      forcePathStyle: true,
+      // RustFS/MinIO butuh path-style; bucket Railway memakai virtual-hosted.
+      forcePathStyle:
+        this.config.get<string>('S3_FORCE_PATH_STYLE', 'true') !== 'false',
 
       credentials: {
         accessKeyId: this.config

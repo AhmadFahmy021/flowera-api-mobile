@@ -3,8 +3,7 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
-import * as fs from 'fs';
-import * as path from 'path';
+import { readJwtKey } from '../../common/helpers/jwt-key.helper';
 
 @Injectable()
 export class JwtAccessStrategy extends PassportStrategy(
@@ -26,9 +25,7 @@ export class JwtAccessStrategy extends PassportStrategy(
           return token || ExtractJwt.fromAuthHeaderAsBearerToken()(req);
         },
       ]),
-      secretOrKey: fs.readFileSync(
-        path.join(process.cwd(), config.get('JWT_ACCESS_PUBLIC_KEY') as string),
-      ),
+      secretOrKey: readJwtKey(config, 'JWT_ACCESS_PUBLIC_KEY'),
       algorithms: ['RS256'],
     });
   }

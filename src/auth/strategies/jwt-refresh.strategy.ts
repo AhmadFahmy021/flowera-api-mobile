@@ -2,8 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { ConfigService } from '@nestjs/config';
-import * as fs from 'fs';
-import * as path from 'path';
+import { readJwtKey } from '../../common/helpers/jwt-key.helper';
 
 @Injectable()
 export class JwtRefreshStrategy extends PassportStrategy(
@@ -25,12 +24,7 @@ export class JwtRefreshStrategy extends PassportStrategy(
           return token || ExtractJwt.fromAuthHeaderAsBearerToken()(req);
         },
       ]),
-      secretOrKey: fs.readFileSync(
-        path.join(
-          process.cwd(),
-          config.get('JWT_REFRESH_PUBLIC_KEY') as string,
-        ),
-      ),
+      secretOrKey: readJwtKey(config, 'JWT_REFRESH_PUBLIC_KEY'),
       algorithms: ['RS256'],
       passReqToCallback: true,
     });

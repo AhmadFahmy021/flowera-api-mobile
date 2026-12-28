@@ -16,8 +16,7 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 // import { StringValue } from 'ms';
-import * as fs from 'fs';
-import * as path from 'path';
+import { readJwtKey } from '../common/helpers/jwt-key.helper';
 import { isNotEmpty } from 'class-validator';
 
 @Injectable()
@@ -35,23 +34,8 @@ export class AuthService {
    }
 
   private validateJwtKeys() {
-    const privateKey = path.join(
-      process.cwd(),
-      this.config.get<string>('JWT_ACCESS_PRIVATE_KEY')!,
-    );
-
-    const publicKey = path.join(
-      process.cwd(),
-      this.config.get<string>('JWT_ACCESS_PUBLIC_KEY')!,
-    );
-
-    if (!fs.existsSync(privateKey)) {
-      throw new Error(`Private key tidak ditemukan: ${privateKey}`);
-    }
-
-    if (!fs.existsSync(publicKey)) {
-      throw new Error(`Public key tidak ditemukan: ${publicKey}`);
-    }
+    readJwtKey(this.config, 'JWT_ACCESS_PRIVATE_KEY');
+    readJwtKey(this.config, 'JWT_ACCESS_PUBLIC_KEY');
   }
 
   // ─── Register ───────────────────────────────────────────
@@ -159,12 +143,7 @@ export class AuthService {
 
   // ─── Helpers ────────────────────────────────────────────
   private getPrivateKey(): Buffer {
-    return fs.readFileSync(
-      path.join(
-        process.cwd(),
-        this.config.get('JWT_ACCESS_PRIVATE_KEY') as string,
-      ),
-    );
+    return readJwtKey(this.config, 'JWT_ACCESS_PRIVATE_KEY');
   }
 
   private generateAccessToken(

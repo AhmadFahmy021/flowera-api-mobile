@@ -6,8 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as jwt from 'jsonwebtoken';
-import * as fs from 'fs';
-import * as path from 'path';
+import { readJwtKey } from '../common/helpers/jwt-key.helper';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -16,18 +15,7 @@ export class JwtAuthGuard implements CanActivate {
   ) {}
 
   private getPublicKey(): Buffer {
-    const keyPath = path.join(
-      process.cwd(),
-      this.config.get<string>('JWT_ACCESS_PUBLIC_KEY')!,
-    );
-
-    if (!fs.existsSync(keyPath)) {
-      throw new Error(
-        `Public key tidak ditemukan: ${keyPath}`,
-      );
-    }
-
-    return fs.readFileSync(keyPath);
+    return readJwtKey(this.config, 'JWT_ACCESS_PUBLIC_KEY');
   }
 
   async canActivate(

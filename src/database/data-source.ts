@@ -54,5 +54,6 @@ export const AppDataSource = new DataSource({
   migrations: [__dirname + '/migrations/*{.ts,.js}'],
 
   synchronize: false,
-  logging: true,
+  // Log SQL memuat parameter (email, hash password), jadi hanya untuk development.
+  logging: process.env.NODE_ENV === 'production' ? ['error', 'warn'] : true,
 } as DataSourceOptions);

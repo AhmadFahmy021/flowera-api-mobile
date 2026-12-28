@@ -1,0 +1,10 @@
+node_modules
+dist
+.git
+.vscode
+coverage
+keys
+*.pem
+.env*
+scripts
+src/uploads

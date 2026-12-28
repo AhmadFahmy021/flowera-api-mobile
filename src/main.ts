@@ -19,6 +19,7 @@ const explicitOrigins = new Set(
     process.env.CORS_ORIGINS ??
     [
       'https://flowera.my.id',
+      'https://gitkarya.rajatransform.com',
       'http://localhost:3001',
       'http://localhost:8081',
       'http://localhost:19006',
@@ -38,6 +39,8 @@ function isAllowedOrigin(origin: string): boolean {
   try {
     const { hostname } = new URL(origin);
     return (
+      // Pameran GitKarya bisa menyajikan tiap karya di subdomainnya sendiri.
+      hostname.endsWith('.gitkarya.rajatransform.com') ||
       hostname === 'localhost' ||
       (isIP(hostname) === 4 && PRIVATE_IPV4.test(hostname))
     );
