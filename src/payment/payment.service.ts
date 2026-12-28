@@ -25,6 +25,7 @@ import * as crypto from "crypto";
 import { OrderItem } from 'src/database/entities/order-item.entity';
 import { OrderNotificationService } from 'src/push/order-notification.service';
 import { isOrderPushEvent } from 'src/push/order-messages';
+import { nextOrderStatus } from './order-status';
 
 @Injectable()
 export class PaymentService {
@@ -183,8 +184,6 @@ export class PaymentService {
     settlementTime?: string,
     ) {
 
-    const previousOrderStatus = payment.order_id.status;
-
     payment.status = transactionStatus;
 
     payment.payment_response = JSON.stringify(payload);
@@ -193,49 +192,31 @@ export class PaymentService {
         payment.payment_time = new Date(settlementTime);
     }
 
-    switch (transactionStatus) {
-
-        case "capture":
-        case "settlement":
-
-        payment.order_id.status = "PAID";
-        break;
-
-        case "pending":
-
-        payment.order_id.status = "UNPAID";
-        break;
-
-        case "expire":
-
-        payment.order_id.status = "EXPIRED";
-        break;
-
-        case "cancel":
-
-        payment.order_id.status = "CANCELLED";
-        break;
-
-        case "deny":
-
-        payment.order_id.status = "FAILED";
-        break;
-    }
-    
     await this.paymentOrderRepository.save(payment);
 
-    await this.orderRepository.save(payment.order_id);
+    const order = payment.order_id;
+    const nextStatus = nextOrderStatus(order.status, transactionStatus);
+    if (!nextStatus) return payment;
 
-    // Push hanya saat status benar-benar berubah dari UNPAID. Webhook Midtrans,
-    // polling aplikasi, dan cron sinkronisasi bisa memproses transaksi yang
-    // sama berkali-kali; tanpa cek ini pembeli menerima notifikasi berulang.
-    const currentOrderStatus = payment.order_id.status;
-    if (
-      previousOrderStatus === "UNPAID" &&
-      currentOrderStatus !== previousOrderStatus &&
-      isOrderPushEvent(currentOrderStatus)
-    ) {
-      void this.orderNotifications.notify(payment.order_id.id, currentOrderStatus);
+    // Webhook, polling aplikasi, dan cron bisa memproses transaksi yang sama
+    // bersamaan. Syarat status lama membuat hanya satu yang berhasil mengubah,
+    // jadi status terbaru tidak tertimpa dan notifikasi terkirim sekali.
+    const result = await this.orderRepository.update(
+      { id: order.id, status: order.status },
+      { status: nextStatus },
+    );
+
+    if (result.affected) {
+      order.status = nextStatus;
+      if (isOrderPushEvent(nextStatus)) {
+        void this.orderNotifications.notify(order.id, nextStatus);
+      }
+    } else {
+      const latest = await this.orderRepository.findOne({
+        where: { id: order.id },
+        select: { id: true, status: true },
+      });
+      order.status = latest?.status ?? order.status;
     }
 
     return payment;
