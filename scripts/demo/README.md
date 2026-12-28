@@ -48,3 +48,6 @@ cek ongkir RajaOngkir, dan tidak ada notifikasi/email yang terkirim.
   lewat checkout (Midtrans sandbox).
 - `clean-test-data.ts --user-ids 1,2 [--confirm]` menghapus akun test tertentu
   beserta datanya (tanpa `--confirm` hanya menampilkan rencana hapus).
+- `seed-stores.ts [--confirm]` menambah 4 toko pendamping dan 3 kategori supaya
+  daftarnya tidak hanya berisi satu-dua baris; `--remove [--confirm]` menghapusnya.
+  Tanpa `--confirm` semua perubahan dibatalkan. Akun penjualnya tidak bisa login.
